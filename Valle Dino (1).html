@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Valle Dino</title>
+<meta name="claude:search" content="Juego 2D de supervivencia con un dinosaurio en un valle. Te mueves con flechas, muerdes, ruges, comes carne y bebes agua para sobrevivir. También llamado juego de T-rex.">
+<style>
+:root{box-sizing:border-box;--bg:#e9efd8;--ink:#1f3326;--btn:#fffdf2;--line:#1f3326;--hot:#f2b134;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#142119;--ink:#eaf2df;--btn:#243a2c;--line:#8fae8d;--hot:#b97f12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#142119;--ink:#eaf2df;--btn:#243a2c;--line:#8fae8d;--hot:#b97f12;color-scheme:dark}
+*{box-sizing:inherit;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:600 14px system-ui,sans-serif;display:flex;flex-direction:column;max-width:760px;margin:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden}
+header{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:8px;padding:8px}
+.bar{height:9px;border:2px solid var(--line);border-radius:6px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%}
+#vista{position:relative;flex:1;min-height:150px}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#aviso{position:absolute;inset:0;display:none;place-content:center;gap:12px;text-align:center;background:#0009;color:#fff;font-size:20px;padding:20px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:10px;gap:10px;touch-action:none}
+.cruz{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,48px);gap:3px}
+.acc{display:grid;grid-template-columns:repeat(2,76px);gap:7px}
+button{font:inherit;color:var(--ink);background:var(--btn);border:2px solid var(--line);border-radius:12px;box-shadow:0 3px 0 var(--line);min-height:48px;touch-action:none;cursor:pointer}
+button:active,button.on{background:var(--hot);transform:translateY(2px);box-shadow:none}
+.acc button{height:56px}
+.acc button[data-a="atrapar"]{grid-column:1/-1;height:48px}
+.acc button[data-a="dormir"],.acc button[data-a="correr"]{height:48px}
+.cruz button{font-size:22px}
+.panel{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;gap:14px;padding:calc(24px + env(safe-area-inset-top,0px)) 28px 24px;overflow:auto;text-align:center}
+.panel>:first-child{margin-top:auto}.panel>:last-child{margin-bottom:auto}
+.panel button{flex:none;min-height:56px;padding:8px;font-size:17px}
+.panel h1{font-size:44px}
+.panel small{display:block;font-weight:400}
+.panel button[aria-pressed="true"]{background:var(--hot)}
+#rugidos{position:absolute;left:4px;right:4px;bottom:6px;display:flex;justify-content:center;gap:5px}
+#rugidos button{width:64px;height:64px;min-height:0;border-radius:50%;padding:0;background:#cfeaf2;overflow:hidden;flex-shrink:1}
+#rugidos button:active{background:#f2b134}
+#rugidos canvas{position:static;display:block}
+#lista{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+#lista button{font-size:14px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media (orientation:landscape) and (max-height:600px){
+body{max-width:none}
+header{padding:4px 8px}
+nav{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);padding:6px;align-items:flex-end;pointer-events:none}
+nav>div{pointer-events:auto;opacity:.82}
+.cruz{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,42px)}
+.acc{grid-template-columns:repeat(3,64px);gap:5px}
+.acc button,.acc button[data-a]{grid-column:auto;height:48px;min-height:0;font-size:12px}
+#rugidos{bottom:auto;top:68px}
+.panel{gap:8px}.panel h1{font-size:30px}.panel button{min-height:44px}
+}
+#menu{background:radial-gradient(120% 30% at 50% 108%,#2f7d4a 0 70%,transparent 71%),radial-gradient(circle at 82% 12%,#fff6c2 0 32px,#fff6c250 33px 58px,transparent 59px),linear-gradient(#4b2580,#e8544f 48%,#ffc857);color:#fff}
+#menu h1{font-size:48px;color:#ffe45c;-webkit-text-stroke:2px #7a1f12;text-shadow:0 5px 0 #7a1f12}
+#menu button{border:3px solid #3a1a0c;border-radius:30px;box-shadow:0 5px 0 #3a1a0c;color:#2b1206;font-size:20px;font-weight:800;background:#ffb22e}
+#menu #jugar{background:#7ee04b;font-size:26px;animation:latido 1.4s ease-in-out infinite}
+#menu button[data-ir="ajustes"]{background:#5fd0f5}
+#mascota{position:static;width:100%;max-width:300px;height:auto;aspect-ratio:7/4;margin:0 auto;flex:none}
+@keyframes latido{50%{scale:1.05}}
+@media (prefers-reduced-motion:reduce){#menu #jugar{animation:none}}
+@media (orientation:landscape) and (max-height:600px){#menu h1{font-size:34px}#mascota{max-width:150px}}
+</style>
+</head>
+<body>
+<header>
+<div>Vida<div class="bar"><i id="vida" style="background:#d9483b"></i></div></div>
+<div>Comida<div class="bar"><i id="hambre" style="background:#d98a1f"></i></div></div>
+<div>Agua<div class="bar"><i id="sed" style="background:#2f8fd0"></i></div></div>
+<button id="abrir" aria-label="Menú">☰</button>
+</header>
+<div id="vista">
+<canvas id="c" aria-label="Valle del dinosaurio"></canvas>
+<div id="rugidos" hidden><button aria-label="Rugido largo"><canvas></canvas></button><button aria-label="Rugido doble"><canvas></canvas></button><button aria-label="Rugido ascendente"><canvas></canvas></button><button aria-label="Gruñido"><canvas></canvas></button><button aria-label="Rugido furioso"><canvas></canvas></button></div>
+<div id="aviso"><p id="texto"></p><button id="otra">Jugar otra vez</button></div>
+</div>
+<nav>
+<div class="cruz">
+<span></span><button data-d="up" aria-label="Arriba">▲</button><span></span>
+<button data-d="left" aria-label="Izquierda">◀</button><span></span><button data-d="right" aria-label="Derecha">▶</button>
+<span></span><button data-d="down" aria-label="Abajo">▼</button><span></span>
+</div>
+<div class="acc">
+<button data-a="atacar">⚔️<br>Atacar</button><button data-a="rugir">🦖<br>Rugir</button>
+<button data-a="comer">🍖<br>Comer</button><button data-a="beber">💧<br>Beber</button>
+<button data-a="dormir">😴 Dormir</button>
+<button data-a="correr" id="bcorrer">🏃 Correr</button>
+<button data-a="atrapar" id="batrapar" hidden>🪤 Atrapar</button>
+</div>
+</nav>
+<div class="panel" id="menu"><h1>🦖 Valle Dino</h1>
+<span style="position:absolute;left:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px))">Versión 1.0</span>
+<canvas id="mascota" aria-hidden="true"></canvas>
+<button id="jugar">▶ Jugar</button><button data-ir="dinos">🦕 Dinosaurios</button><button data-ir="ajustes">⚙️ Ajustes</button></div>
+<div class="panel" id="dinos" hidden><h2>Elige tu dinosaurio</h2>
+<div id="lista"></div>
+<button data-ir="menu">Volver</button></div>
+<div class="panel" id="ajustes" hidden><h2>Ajustes</h2>
+<button id="bsonido"></button><button id="bdif"></button><button id="bclima"></button><button data-ir="graficos" id="bgraf"></button><button data-ir="menu">Volver</button></div>
+<div class="panel" id="graficos" hidden><h2>Gráficos</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none"><button data-g="0">Bajo</button><button data-g="1">Común</button><button data-g="2">Medio</button><button data-g="3">Medio alto</button><button data-g="4">Alto</button><button data-g="5">Supremo</button></div>
+<button data-ir="ajustes">Volver</button></div>
+<script>
+const DINOS=[
+ ['Rex','Equilibrado','#2f7d4a','#c9dd8a',1,1,1,0,1,'GROAAAR',''],
+ ['Veloz','Rápido','#2b6cb0','#bfe3f5',1.35,1.3,.85,1,2.6,'KRIII',''],
+ ['Triceratops','Lento y robusto','#7a4a9e','#e3c9ee',.8,.6,1.08,2,.7,'MUUURG','tri'],
+ ['Espinosaurio','Grande, con vela','#2a7f86','#c4e8d8',.95,.85,1.15,0,.85,'RAAAW','espino'],
+ ['Anquilosaurio','Coraza y mazo','#8a6a32','#e8d3a0',.7,.45,1,2,.6,'BROOOM','anqui'],
+ ['Ceratosaurio','Ágil, cuerno nasal','#a83f35','#f3c1a0',1.1,1,.95,0,1.3,'GRAAK','cera'],
+ ['Coelophysis','Pequeño y veloz','#c08a1e','#fbe6b0',1.5,1.5,.7,1,3.2,'SKIII','celo'],
+ ['Paquicefalosaurio','Cabezazo duro','#56714a','#dce6b8',1,.8,.9,2,1.1,'HUUNK','paqui']
+].map(([nombre,desc,col,v,vel,dano,s,base,tono,grito,rasgo])=>({nombre,desc,col,v,vel,dano,s,base,tono,grito,rasgo,herb:['tri','anqui','paqui'].includes(rasgo)}));
+document.getElementById('lista').innerHTML=DINOS.map((d,i)=>`<button data-dino="${i}" style="border-bottom:7px solid ${d.col}">${d.nombre}<small>${d.herb?'🌿 Herbívoro':'🍖 Carnívoro'}</small><small>${d.desc}</small></button>`).join('');
+const aj={sonido:true,facil:false,dino:0,clima:-1,graf:2};
+const GRAFICOS=['Bajo','Común','Medio','Medio alto','Alto','Supremo'];
+const CLIMAS=['☀️ Soleado','🌧️ Lluvia','⛈️ Tormenta','❄️ Nieve','🌫️ Niebla','🌙 Noche'];
+let reloj=0;
+const climaActual=()=>aj.clima<0?Math.floor(reloj/30)%CLIMAS.length:aj.clima;
+function clima(w,h){
+ const c=climaActual();g.save();
+ const velo=['','#24415c55','#0d162e88','#dfefff33','#dde3e3aa','#06103399'][c];
+ if(velo){g.fillStyle=velo;g.fillRect(0,0,w,h)}
+ if(c===1||c===2){g.strokeStyle='#cfe8ffcc';g.lineWidth=1.5;g.beginPath();for(let i=0;i<(c===2?130:80)*[.3,.6,1,1.2,1.4,1.8][aj.graf];i++){const x=(i*97+t*(c===2?160:40))%w,y=(i*53+t*620)%h;g.moveTo(x,y);g.lineTo(x-(c===2?6:2),y+14)}g.stroke()}
+ if(c===2&&t%4<.18){g.fillStyle='#ffffff66';g.fillRect(0,0,w,h);g.strokeStyle='#fff7a0';g.lineWidth=4;g.beginPath();const x=(Math.floor(t/4)*137)%w;for(let j=0;j<6;j++)g.lineTo(x+(j%2)*22,j*h/11);g.stroke()}
+ if(c===3){g.fillStyle='#fff';for(let i=0;i<80*[.3,.6,1,1.2,1.4,1.8][aj.graf];i++){g.beginPath();g.arc((i*89+Math.sin(t+i)*20+w)%w,(i*61+t*45)%h,1.5+i%3,0,7);g.fill()}}
+ if(c===4){g.fillStyle='#eef2f266';for(let i=0;i<6;i++){g.beginPath();g.ellipse((i*170+t*15)%(w+240)-120,h*.35+i%3*h*.2,130,30,0,0,7);g.fill()}}
+ if(c===5){g.fillStyle='#fff';for(let i=0;i<35;i++)g.fillRect(i*113%w,i*37%(h*.35),2,2);g.font='28px serif';g.fillText('🌙',w-45,70)}
+ g.restore();
+}
+function sonidoAtaque(){
+ if(!aj.sonido)return;
+ try{audio=audio||new AudioContext();audio.resume();
+ const b=DINOS[aj.dino].base,n=audio.currentTime+.18,largo=Math.floor(audio.sampleRate*.2),buf=audio.createBuffer(1,largo,audio.sampleRate),datos=buf.getChannelData(0);
+ for(let i=0;i<largo;i++)datos[i]=(Math.random()*2-1)*(1-i/largo);
+ const r=audio.createBufferSource(),f=audio.createBiquadFilter(),v=audio.createGain();
+ r.buffer=buf;f.type='bandpass';f.frequency.setValueAtTime([900,3500,350][b],n);f.frequency.exponentialRampToValueAtTime([300,1200,100][b],n+.18);v.gain.value=.7;
+ r.connect(f).connect(v).connect(audio.destination);r.start(n);
+ const o=audio.createOscillator(),u=audio.createGain();o.frequency.setValueAtTime([180,400,110][b],n);o.frequency.exponentialRampToValueAtTime(40,n+.15);u.gain.setValueAtTime(.4,n);u.gain.exponentialRampToValueAtTime(.001,n+.18);
+ o.connect(u).connect(audio.destination);o.start(n);o.stop(n+.2)}catch(e){}
+}
+function efectoRugido(){
+ if(rugido<=0)return;
+ const i=p.rugidoTipo,q=1-rugido/RUGIDOS[i][3],x=p.x+p.dir*65,y=p.y-85,frente=p.dir>0?0:Math.PI;
+ g.save();g.lineWidth=4;g.strokeStyle=['#fff','#ffe27a','#bfe9ff','#8a5a2b','#e0261c'][i];
+ const arco=(cx,cy,r,a,b)=>{g.beginPath();g.arc(cx,cy,Math.max(1,r),a,b);g.stroke()};
+ if(i===0)for(let j=0;j<4;j++){const f=(q*2+j/4)%1;g.globalAlpha=1-f;arco(x,y,15+f*150,frente-.7,frente+.7)}
+ if(i===1){const f=(q*2)%1;g.globalAlpha=1-f;arco(x,y,f*110,0,7);arco(x,y,f*80,0,7)}
+ if(i===2)for(let j=0;j<5;j++){const f=(q+j/5)%1;g.globalAlpha=1-f;arco(x,y-f*130,12+f*50,3.6,5.8)}
+ if(i===3)for(const s of [-1,1]){g.beginPath();for(let j=0;j<8;j++)g.lineTo(p.x+s*(40+j*18*(.4+q)),p.y+(j%2?-14:4));g.stroke()}
+ if(i===4){g.lineWidth=6;for(let j=0;j<3;j++){const f=(q*3+j/3)%1;g.globalAlpha=1-f;arco(x,y,f*220,0,7)}g.globalAlpha=1;for(let j=0;j<10;j++){const a=j*.63+t*3;g.beginPath();g.moveTo(x+Math.cos(a)*45,y+Math.sin(a)*45);g.lineTo(x+Math.cos(a)*75,y+Math.sin(a)*75);g.stroke()}}
+ g.restore();
+}
+try{Object.assign(aj,JSON.parse(localStorage.getItem('valle'))||{})}catch(e){}
+let pausa=true,empezado=false;
+const $=id=>document.getElementById(id), c=$('c');let g=c.getContext('2d');
+const W=1500,H=360, teclas={};
+let p,enemigos,carnes,puntos,msg,msgT,rugido,fin,t=0,audio;
+const lagos=[{x:300,y:270},{x:1150,y:210}];
+const azar=(a,b)=>a+Math.random()*(b-a);
+const dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.5);
+function decir(s){msg=s;msgT=2}
+function enemigo(){const x=p.x+(Math.random()<.5?-1:1)*azar(400,740);return{x,y:azar(180,340),v:3,dir:1,golpe:0,miedo:0}}
+function reiniciar(){
+ p={x:600,y:260,dir:1,vida:100,hambre:100,sed:100,ataque:0,accion:0,cd:0,paso:0,dormido:false,z:0};
+ enemigos=[];for(let i=0;i<3;i++)enemigos.push(enemigo());
+ carnes=[{x:750,y:300},{x:200,y:200},{x:1350,y:310}];
+ puntos=0;rugido=0;$('bcorrer').classList.remove('on');plantas=[{x:520,y:290},{x:820,y:210},{x:140,y:320},{x:1020,y:250},{x:1400,y:200}];fin=false;$('aviso').style.display='none';
+ decir('Come, bebe y vence a los raptores');
+}
+const RUGIDOS=[['Largo',140,45,.9,1],['Doble',130,70,.8,2],['Ascendente',70,220,.8,1],['Gruñido',95,60,1.2,8],['Furioso',260,50,1.4,4]];
+function sonido(i){
+ const [nombre,f0,f1,dur,pulsos]=RUGIDOS[i],k=DINOS[aj.dino].tono;
+ decir('¡'+DINOS[aj.dino].grito+'! '+nombre+' '+(i+1)+'/5');
+ if(!aj.sonido)return;
+ try{audio=audio||new AudioContext();audio.resume();
+ const n=audio.currentTime,d=dur/pulsos,fin_=n+dur;
+ const nodo=(t,props={})=>Object.assign(audio['create'+t](),props);
+ const sal=nodo('Gain'),filtro=nodo('BiquadFilter',{type:'lowpass'}),dist_=nodo('WaveShaper'),mezcla=nodo('Gain'),ronco=nodo('Gain');
+ dist_.curve=Float32Array.from({length:256},(_,j)=>Math.tanh((j/128-1)*3));
+ filtro.frequency.setValueAtTime(400*k,n);filtro.frequency.linearRampToValueAtTime(1600*k,n+dur*.25);filtro.frequency.exponentialRampToValueAtTime(250*k,fin_);
+ ronco.gain.value=.7;mezcla.connect(ronco).connect(dist_).connect(filtro).connect(sal).connect(audio.destination);
+ sal.gain.setValueAtTime(.001,n);
+ for(let j=0;j<pulsos;j++){sal.gain.linearRampToValueAtTime(.35,n+(j+.2)*d);sal.gain.linearRampToValueAtTime(.25,n+(j+.6)*d);sal.gain.exponentialRampToValueAtTime(.001,n+(j+.98)*d)}
+ const temblor=nodo('Oscillator'),hondo=nodo('Gain'),aspero=nodo('Gain');temblor.frequency.value=28+k*9;hondo.gain.value=.3;aspero.gain.value=f0*k*.12;temblor.connect(hondo).connect(ronco.gain);temblor.connect(aspero);
+ const fuentes=[temblor];
+ for(const [mult,tipo,vol] of [[1,'sawtooth',.5],[1.03,'sawtooth',.35],[.5,'sine',.6]]){
+  const o=nodo('Oscillator',{type:tipo}),u=nodo('Gain');u.gain.value=vol;
+  o.frequency.setValueAtTime(f0*k*mult*.7,n);o.frequency.exponentialRampToValueAtTime(Math.max(f0,f1)*k*mult,n+dur*.2);o.frequency.exponentialRampToValueAtTime(f1*k*mult,fin_);
+  aspero.connect(o.frequency);o.connect(u).connect(mezcla);fuentes.push(o)}
+ const largo=Math.ceil(audio.sampleRate*dur),buf=audio.createBuffer(1,largo,audio.sampleRate),datos=buf.getChannelData(0);
+ for(let j=0;j<largo;j++)datos[j]=Math.random()*2-1;
+ const aire=nodo('BufferSource',{buffer:buf}),banda=nodo('BiquadFilter',{type:'bandpass'}),va=nodo('Gain');banda.frequency.value=600*k;va.gain.value=.45;aire.connect(banda).connect(va).connect(mezcla);fuentes.push(aire);
+ for(const o of fuentes){o.start(n);o.stop(fin_)}}catch(e){}
+}
+const acciones={
+ correr(){p.corre=!p.corre;$('bcorrer').classList.toggle('on',p.corre);decir(p.corre?'¡A correr!':'Caminando')},
+ atrapar(){if(aj.dino!==0||p.z>0||p.ataque>0||p.presa>0)return;
+  if(p.cdA>0){decir('Atrapar listo en '+Math.ceil(p.cdA)+' s');return}
+  const e=enemigos.find(e=>dist(p,e)<130&&(e.x-p.x)*p.dir>-20);
+  if(!e){decir('Acércate de frente a un raptor');return}
+  enemigos.splice(enemigos.indexOf(e),1);p.presa=2;p.cdA=10;decir('¡Atrapado!')},
+ dormir(){if(p.presa>0)return;p.dormido=!p.dormido;decir(p.dormido?'A dormir… 💤':'¡Despierto!')},
+ atacar(){if(p.ataque>0||p.z>0||p.presa>0)return;p.ataque=.55;p.golpear=true;p.turno=((p.turno??-1)+1)%3;p.mov=ATAQUES[aj.dino][p.turno];decir(NOMBRES[p.mov]+' '+(p.turno+1)+'/3');sonidoAtaque()},
+ impacto(){p.golpear=false;
+  for(const e of [...enemigos]){
+   if(dist(p,e)<110&&(e.x-p.x)*p.dir>-20){
+    e.v--;e.x+=p.dir*45;e.golpe=.2;p.chispa={x:e.x,y:e.y-45,t:.3};
+    if(e.v<=0){enemigos.splice(enemigos.indexOf(e),1);carnes.push({x:e.x,y:e.y});puntos++;decir('¡Raptor vencido! Dejó carne');setTimeout(()=>enemigos.push(enemigo()),2500)}
+   }}},
+ rugir(i){if(p.z>0)return;if(i===undefined){$('rugidos').hidden=!$('rugidos').hidden;if(!$('rugidos').hidden)retratos();return}if(p.cd>0){decir('Recuperando el aliento…');return}
+  p.cd=5;rugido=RUGIDOS[i][3];p.rugidoTipo=i;sonido(i);$('rugidos').hidden=true;
+  for(const e of enemigos)if(dist(p,e)<300)e.miedo=3},
+ comer(){if(p.z>0)return;const herb=DINOS[aj.dino].herb,comida=herb?plantas:carnes,i=comida.findIndex(m=>dist(p,m)<90);
+  if(i<0){decir((herb?carnes:plantas).some(m=>dist(p,m)<90)?(herb?'Eres herbívoro: busca plantas 🌿':'Eres carnívoro: busca carne 🍖'):(herb?'Acércate a una planta 🌿':'Acércate a la carne 🍖'));return}
+  comida.splice(i,1);p.hambre=Math.min(100,p.hambre+15);p.accion=1.4;p.tipo='comer';decir('¡Ñam ñam!');
+  setTimeout(()=>(herb?plantas:carnes).push({x:p.x+azar(-700,700),y:azar(190,330)}),6000)},
+ beber(){if(p.z>0)return;if(!lagos.some(l=>dist(p,l)<150)){decir('Acércate a un lago 💧');return}
+  p.sed=Math.min(100,p.sed+10);p.accion=1.4;p.tipo='beber';decir('Glu, glu, glu')}
+};
+document.querySelectorAll('nav button').forEach(b=>{
+ const d=b.dataset.d,a=b.dataset.a;
+ b.onpointerdown=e=>{e.preventDefault();if(d){teclas[d]=true;b.setPointerCapture(e.pointerId)}else if(!fin&&!pausa)acciones[a]()};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{if(d)teclas[d]=false};
+ b.onclick=e=>{if(a&&e.detail===0&&!fin)acciones[a]()};
+});
+const mapa={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'},atajos={a:'atacar',r:'rugir',c:'comer',b:'beber',d:'dormir',s:'correr'};
+addEventListener('keydown',e=>{const k=mapa[e.key];if(k){teclas[k]=true;e.preventDefault()}const a=atajos[e.key.toLowerCase()];if(a&&!e.repeat&&!fin&&!pausa)acciones[a]()});
+addEventListener('keyup',e=>{if(mapa[e.key])teclas[mapa[e.key]]=false});
+addEventListener('blur',()=>{for(const k in teclas)teclas[k]=false});
+document.querySelectorAll('#rugidos button').forEach((b,i)=>b.onclick=()=>{if(!fin&&!pausa)acciones.rugir(i)});
+$('otra').onclick=reiniciar;
+
+function actualizar(dt){
+ let dx=!!teclas.right-!!teclas.left,dy=!!teclas.down-!!teclas.up;
+ if(dx||dy)p.dormido=false;
+ p.z=Math.max(0,Math.min(1,p.z+(p.dormido?dt:-dt*1.6)));
+ if(p.z>0)dx=dy=0;
+ if(p.z===1&&p.hambre&&p.sed)p.vida=Math.min(100,p.vida+5*dt);
+ p.x+=dx*180*DINOS[aj.dino].vel*(p.corre?1.8:1)*dt;
+ for(const o of [...lagos,...arboles,...carnes,...plantas,...enemigos])o.x-=W*Math.round((o.x-p.x)/W);
+ p.y=Math.max(175,Math.min(345,p.y+dy*120*(p.corre?1.5:1)*dt));
+ if(dx)p.dir=dx;p.andando=!!(dx||dy);if(p.andando)p.paso+=dt*[8,16,7,9,6,12,18,11][aj.dino]*(p.corre?1.6:1);
+ p.ataque-=dt;p.cdA-=dt;
+ if(p.presa>0){p.presa-=dt;if(p.presa<=0){carnes.push({x:p.x+p.dir*75,y:p.y});puntos++;decir('¡Raptor vencido! Dejó carne');setTimeout(()=>enemigos.push(enemigo()),2500)}}
+ reloj+=dt;if(p.golpear&&p.ataque<=.27)acciones.impacto();if(p.chispa)p.chispa.t-=dt;p.accion-=dt;p.cd-=dt;rugido-=dt;msgT-=dt;
+ p.hambre=Math.max(0,p.hambre-100/420*dt);p.sed=Math.max(0,p.sed-100/420*dt);
+ if(!p.hambre)p.vida-=4*dt;if(!p.sed)p.vida-=4*dt;
+ for(const e of enemigos){
+  e.golpe-=dt;e.miedo-=dt;
+  const d=dist(p,e);let vx=0,vy=0;
+  if(e.miedo>0){vx=Math.sign(e.x-p.x)*130}
+  else if(d<320&&d>55){vx=Math.sign(p.x-e.x)*65*1.5*DINOS[aj.dino].s;vy=Math.sign(p.y-e.y)*40*1.5*DINOS[aj.dino].s}
+  if(e.golpe<=0){e.x+=vx*dt;e.y+=vy*dt}
+  if(vx)e.dir=Math.sign(vx);
+  if(d<=60&&e.miedo<=0&&e.golpe<=0){p.vida-=8/DINOS[aj.dino].s**2.5*(aj.facil?.5:1)*dt;if(p.dormido){p.dormido=false;decir('¡Un raptor te despertó!')}}
+ }
+ if(p.vida<=0){p.vida=0;fin=true;$('rugidos').hidden=true;$('texto').textContent='Tu dinosaurio cayó. Raptores vencidos: '+puntos;p.muere=t;rugido=0;p.ataque=0;p.presa=0;p.chispa=null;const yo=p;setTimeout(()=>{if(fin&&p===yo)$('aviso').style.display='grid'},2400)}
+ for(const k of ['vida','hambre','sed'])$(k).style.width=p[k]+'%';
+}
+function ovalo(x,y,rx,ry,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill()}
+function forma(col,pts){g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.fill()}
+function dino(x,y,dir,s,col,vientre,paso,boca,baja,z=0,herido=false,rasgo='',est=0){
+ const volteo=est===2?z:0,ojos=z>.6;if(est===2)z=0;
+ const girar=()=>{if(cuerpo){g.translate(0,cuerpo.dy);g.rotate(cuerpo.r);g.scale(cuerpo.sx,cuerpo.sy)}if(volteo){g.translate(0,-72*volteo);g.scale(1,1-2*volteo||.01)}};
+ ovalo(x-10*s,y+salto+1,62*s,13*s,'#00000050');
+ if(rasgo==='tri'){
+  g.save();g.translate(x,y);g.scale(dir*s,s);girar();
+  const m=Math.sin(paso)*5,pata=(a,c)=>{g.fillStyle=c;g.fillRect(a,-24,16,24);ovalo(a+9,-3,10,4,c)};
+  pata(-38-m,'#5c3579');pata(12+m,'#5c3579');
+  forma(col,[[-30,-58],[-66,-22],[-28,-22]]);
+  ovalo(-6,-38,42,29,col);ovalo(-5,-25,31,13,vientre);
+  pata(-27+m,col);pata(23-m,col);
+  if(herido)for(const [a,b] of [[-30,-46],[-8,-56],[6,-34]])ovalo(a,b,7,5,'#d0201b');
+  g.translate(28,-42);g.rotate(baja*.45);
+  forma('#fff3d0',[[0,-22],[24,-46],[11,-19]]);
+  g.save();g.translate(10,9);g.rotate(boca*.6);forma(col,[[0,0],[30,0],[24,9],[2,10]]);g.restore();
+  forma(col,[[2,-16],[26,-12],[44,3],[42,11],[8,13]]);
+  forma('#d9b36a',[[38,-1],[50,13],[37,11]]);
+  forma('#fff3d0',[[10,-13],[42,-34],[21,-9]]);forma('#fff3d0',[[31,-7],[39,-21],[41,-1]]);
+  if(ojos){g.fillStyle='#000';g.fillRect(12,-3,9,2)}else{ovalo(16,-2,4,4,'#fff');ovalo(17,-2,2,2,'#000')}
+  g.restore();return;
+ }
+ g.save();g.translate(x,y);g.scale(dir*s,s);girar();
+ const m=Math.sin(paso)*9*(1-z),h=30-22*z;
+ g.fillStyle=col;g.fillRect(-18+m,-h,13,h);g.fillRect(-18+m,-7,22,7);
+ g.save();g.translate(0,22*z);
+ const curl=est===1?z:0;forma(col,[[-20,-62],[-85+35*curl,-38+14*curl],[-18,-32]]);
+ ovalo(0,-48,34,24,col);ovalo(8,-41,22,14,vientre);
+ if(rasgo==='espino'){forma('#e0702f',[[-32,-64],[-20,-94],[0,-104],[16,-92],[22,-64],[0,-70]])}
+ if(rasgo==='anqui'){for(let i=-28;i<=20;i+=12)forma('#fff3d0',[[i,-66],[i+5,-83],[i+10,-66]]);ovalo(-85,-38,15,12,'#5c4520')}
+ if(rasgo==='celo')for(let i=-20;i<=8;i+=12)forma('#7a4a10',[[i,-70],[i+7,-70],[i+1,-50]]);
+ if(herido)for(const [a,b,q] of [[-16,-54,7],[6,-60,5],[-2,-38,6],[-40,-42,5],[20,-52,4]]){ovalo(a,b,q,q*.7,'#d0201b');ovalo(a+q,b+3,q*.4,q*.3,'#d0201b')}
+ g.restore();g.fillStyle=col;g.fillRect(8-m,-h,13,h);g.fillRect(8-m,-7,22+12*z,7);
+ g.save();g.translate(0,22*z);
+ g.translate(22,-62);if(curl){g.scale(1-2*curl||.01,1);g.rotate(curl*1.1)}else g.rotate(z?z*1.3:+baja*.8);
+ forma(col,[[-14,5],[2,-32],[24,-28],[14,8]]);
+ forma(col,[[0,-42],[30,-44],[46,-30],[44,-24],[4,-18]]);
+ g.save();g.translate(8,-20);g.rotate(boca);forma(col,[[0,0],[34,-3],[30,6],[4,9]]);g.restore();
+ if(boca>.1)forma('#fff',[[22,-22],[26,-15],[30,-23],[34,-17],[38,-23]]);
+ if(rasgo==='tri'){ovalo(3,-40,11,23,'#e58fb0');forma('#fff3d0',[[24,-42],[36,-66],[37,-43]]);forma('#fff3d0',[[8,-42],[14,-60],[20,-43]]);forma('#fff3d0',[[40,-38],[54,-48],[46,-30]])}
+ if(rasgo==='cera'){forma('#fff3d0',[[35,-43],[45,-62],[46,-35]]);forma('#fff3d0',[[11,-42],[18,-54],[25,-43]])}
+ if(rasgo==='paqui'){ovalo(16,-44,16,12,'#d9b36a');for(let i=0;i<3;i++)ovalo(2+i*4,-38+i*4,3,3,'#fff3d0')}
+ if(rasgo==='espino'||rasgo==='celo')forma(col,[[40,-42],[68,-35],[65,-29],[40,-26]]);
+ if(ojos){g.fillStyle='#000';g.fillRect(14,-35,9,2)}else{ovalo(18,-34,4,4,'#fff');ovalo(19,-34,2,2,'#000')}
+ if(herido){ovalo(8,-22,5,4,'#d0201b');ovalo(32,-40,4,3,'#d0201b')}
+ g.restore();g.restore();
+ g.save();g.translate(x,y);g.scale(dir*s,s);girar();g.translate(0,22*z);g.fillStyle=col;g.fillRect(22,-50,18,6);g.fillRect(36,-50,5,12);g.restore();
+}
+function retratos(){
+ const D=DINOS[aj.dino],antes=g;
+ document.querySelectorAll('#rugidos canvas').forEach((l,i)=>{
+  const [cab,boca,ondas]=[[0,.6,1],[0,.45,2],[-.7,.7,3],[.7,.3,0],[-.4,1,4]][i];
+  l.width=l.height=128;l.style.width=l.style.height='100%';g=l.getContext('2d');
+  dino(56,116,1,.78,D.col,D.v,0,boca,cab,0,false,D.rasgo,D.base);
+  g.strokeStyle=i===4?'#d0201b':'#1f3326';g.lineWidth=4;
+  for(let j=0;j<ondas;j++){g.beginPath();g.arc(88,48,18+j*7,-.7,.7);g.stroke()}
+  if(!ondas){g.beginPath();for(let j=0;j<6;j++)g.lineTo(104+(j%2)*12,50+j*8);g.stroke()}
+ });
+ g=antes;
+}
+let salto=0,plantas=[];
+const arboles=[[60,185,1],[200,160,.8],[470,175,1.1],[540,340,.9],[700,165,.85],[880,200,1],[980,325,1.15],[1290,165,.9],[1420,250,1.1]].map(([x,y,e])=>({arbol:true,x,y,e}));
+function arbol({x,y,e}){
+ ovalo(x+14*e,y+2,52*e,13*e,'#00000050');
+ g.save();g.translate(x,y);g.scale(e,e);
+ if(Math.abs(p.x-x)<55&&p.y<y)g.globalAlpha=.5;
+ forma('#7a4f2b',[[-11,0],[-6,-75],[6,-75],[11,0]]);
+ for(const [a,b,r,col] of [[-28,-80,32,'#2e6b34'],[28,-82,34,'#2e6b34'],[0,-108,40,'#3f8a42'],[-10,-118,20,'#57a24f']])ovalo(a,b,r,r*.85,col);
+ g.restore();
+}
+let cuerpo=null;
+const ATAQUES=[['mordida','pisoton','coletazo'],['salto','zarpazo','giro'],['embestida','cabezazo','pisoton'],['mordida','zarpazo','coletazo'],['coletazo','giro','pisoton'],['mordida','embestida','cabezazo'],['salto','mordida','giro'],['cabezazo','embestida','salto']];
+const NOMBRES={mordida:'Mordida',pisoton:'Pisotón',coletazo:'Coletazo',salto:'Salto',zarpazo:'Zarpazo',giro:'Giro',embestida:'Embestida',cabezazo:'Cabezazo'};
+const POSES=['ADFHI','CFJEA','BIDGF','HAEDJ','IJFDB','EACFH','CJGEB','BCIHG'];
+function poseRugido(l,q){
+ const s=Math.sin(Math.PI*q),w=Math.sin(q*Math.PI*6),c={r:0,sx:1,sy:1,dy:0};
+ if(l==='A')c.r=-.45*s;
+ if(l==='B'){c.r=.3*s;c.sy=1-.15*s}
+ if(l==='C')c.dy=-45*Math.abs(Math.sin(2*Math.PI*q));
+ if(l==='D')c.sx=c.sy=1+.25*s;
+ if(l==='E'){c.sx=1+.3*s;c.sy=1-.18*s}
+ if(l==='F')c.r=.14*w;
+ if(l==='G'){c.sx=1+.14*w;c.dy=-10*Math.abs(w)}
+ if(l==='H'){c.sy=1+.3*s;c.sx=1-.12*s}
+ if(l==='I'){c.dy=-28*Math.max(w,0);c.sy=1-.15*Math.max(-w,0)}
+ if(l==='J')c.sx=Math.cos(2*Math.PI*q)||.01;
+ return c;
+}
+function mascota(){
+ if($('menu').hidden)return;
+ const l=$('mascota'),antes=g,D=DINOS[aj.dino],ruge=t%4<1;
+ if(l.width!==420){l.width=420;l.height=240}
+ g=l.getContext('2d');g.clearRect(0,0,420,240);
+ dino(200,220,1,1.7,D.col,D.v,t*5,ruge?.7:.05,ruge?-.4:0,0,false,D.rasgo,D.base);
+ if(ruge){g.strokeStyle='#fff';g.lineWidth=5;for(let i=0;i<3;i++){g.beginPath();g.arc(330,80,20+i*18+(t*40)%18,-.7,.7);g.stroke()}}
+ g=antes;
+}
+function morir(){
+ const D=DINOS[aj.dino],q=Math.min(1,(t-p.muere)/1.8),c=cuerpo={r:0,sx:1,sy:1,dy:0};
+ let z=0,boca=.6*(1-q),cab=-.3*(1-q);
+ switch(aj.dino){
+  case 0:c.r=-1.5*q*q;c.dy=-24*q;break;
+  case 1:c.sx=Math.cos(q*Math.PI*6)||.01;z=q;break;
+  case 2:c.sy=1-2*q||.01;c.dy=-72*q;break;
+  case 3:z=q;c.sy=1-.35*q;boca=.8*Math.abs(Math.sin(q*9))*(1-q);break;
+  case 4:c.r=.2*Math.sin(q*30)*(1-q);c.sy=1-.55*q;c.sx=1+.3*q;break;
+  case 5:c.r=1.4*q*q;c.dy=-30*q;cab=q;break;
+  case 6:c.r=-Math.PI*q;c.dy=-72*q-80*Math.sin(Math.PI*q);break;
+  case 7:c.r=q<.6?.3*Math.sin(q*22):-1.5*(q-.6)/.4;c.dy=q<.6?0:-24*(q-.6)/.4;
+ }
+ dino(p.x,p.y,p.dir,D.s,D.col,D.v,0,boca,cab,z,true,D.rasgo,0);
+ cuerpo=null;g.font='24px serif';
+ for(let i=0;i<3;i++){const a=t*3+i*2.1;g.fillText('💫',p.x+Math.cos(a)*35,p.y-95+Math.sin(a)*10)}
+}
+function jugador(){
+ if(fin){morir();return}
+ const D=DINOS[aj.dino],n=D.base,ataca=p.ataque>0,q0=1-p.ataque/.55,a=!ataca?0:q0<.3?-.4*q0/.3:q0<.55?-.4+1.4*(q0-.3)/.25:1-(q0-.55)/.45;
+ const q=p.accion>0&&!ataca,come=q&&p.tipo==='comer',bebe=q&&p.tipo==='beber',s=k=>Math.abs(Math.sin(t*k));
+ let x=p.x+(come&&n===0?Math.sin(t*30)*4:0),dir=p.dir;const y=p.y,m=p.mov,f=Math.max(0,a);
+ let boca=.05,cab=0;
+ if(come){boca=[s(14)*.5,s(30)*.35,s(7)*.45][n];cab=[1.1+Math.sin(t*25)*.25,Math.sin(t*22)>0?1.5:.3,1][n]}
+ if(bebe){boca=[s(12)*.25,.15,.05][n];cab=[1.2+Math.sin(t*6)*.15,p.accion>.7?1.5:-.6,1.6][n]}
+ salto=n===1?Math.max(0,a)*60:0;
+ let tx=0;
+ if(ataca){
+  const c=cuerpo={r:0,sx:1,sy:1,dy:0};let d=35;boca=.5;
+  if(m==='mordida'){boca=.9*Math.abs(a);cab=a*.9}
+  if(m==='salto'){d=65;c.dy=-75*f;c.r=.3*a}
+  if(m==='embestida'){d=85;c.r=.18*f;cab=.9;boca=.05}
+  if(m==='coletazo'){d=40;dir=-p.dir;c.r=-.25*a}
+  if(m==='zarpazo'){c.r=-.5*a;cab=-.3}
+  if(m==='cabezazo'){d=50;cab=a<0?-.9:1.3*a;c.r=.25*a}
+  if(m==='giro'){d=45;c.sx=Math.cos(2*Math.PI*q0)||.01}
+  if(m==='pisoton'){d=20;c.dy=q0<.55?-45*Math.sin(Math.PI*q0/.55):0;c.sy=q0<.55?1:.75+.25*(q0-.55)/.45}
+  x+=p.dir*a*d;
+ }else if(rugido>0){const i=p.rugidoTipo,q=1-rugido/RUGIDOS[i][3],doble=Math.sin(q*Math.PI*4)>0;
+  cuerpo=poseRugido(POSES[aj.dino][i],q);
+  cab=[-.25,doble?-.5:.4,.7-1.5*q,.8,-.8][i];boca=[.7,doble?.7:.1,.2+.6*q,.15+.1*Math.abs(Math.sin(t*40)),1][i];tx=[0,0,0,Math.sin(t*60)*2,Math.sin(t*45)*5][i]}
+ else if(p.andando&&p.z===0){
+  const s=Math.sin(p.paso),b=Math.abs(s),c=cuerpo={r:0,sx:1,sy:1,dy:0},libre=!come&&!bebe;
+  if(aj.dino===0){c.dy=-7*b;c.r=.04*s}
+  if(aj.dino===1){c.r=.2;c.dy=-4*b}
+  if(aj.dino===2){c.r=.05*s;c.sy=1+.06*b}
+  if(aj.dino===3){c.sx=1+.1*s;c.sy=1-.04*s}
+  if(aj.dino===4){c.r=.11*Math.sin(p.paso*.5);c.dy=-3*b}
+  if(aj.dino===5){c.dy=-6*b;if(libre)cab=.45*s}
+  if(aj.dino===6)c.dy=-20*Math.abs(Math.sin(p.paso*.5));
+  if(aj.dino===7){c.r=.12;c.dy=-9*b;if(libre)cab=.65+.2*s}
+  if(p.corre){c.r+=.1;for(let i=0;i<4;i++){const f=(t*3+i/4)%1;ovalo(p.x-p.dir*(30+f*60),p.y-4-f*14,4+f*9,3+f*6,'#d9c58baa')}}
+ }
+ dino(x+tx,y,dir,D.s,D.col,D.v,ataca&&m==='embestida'?t*30:p.paso,boca,cab,p.z,p.vida<35,D.rasgo,n);
+ cuerpo=null;
+ salto=0;
+ const bx=p.x+p.dir*62*D.s,by=p.y-30;
+ if(come){const hoja=D.herb?'🌿':'🍖';g.font='22px serif';if(n===0)g.fillText(hoja,bx+Math.sin(t*25)*9,by);else g.fillText(hoja,bx,p.y-4);
+  for(let i=0;i<4;i++){const f=(t*[2,4,1][n]+i/4)%1;ovalo(bx+(i-1.5)*14*f,by+f*25-(n===1?Math.sin(f*3)*30:0),3,3,D.herb?'#3f8a42':'#8a4b2a')}}
+ if(bebe){if(n===2){g.strokeStyle='#bfe9ff';g.lineWidth=2;for(let i=0;i<3;i++){const f=(t+i/3)%1;g.beginPath();g.ellipse(bx,p.y-2,8+f*30,3+f*8,0,0,7);g.stroke();ovalo(bx+i*8-8,p.y-f*30,3,3,'#bfe9ff')}}
+  else for(let i=0;i<5;i++){const f=(t*(n?3:1.5)+i/5)%1;ovalo(bx+(i-2)*(n?12:4)*f,by-(n?28:0)+f*30,2.5,4,'#3d9bd6')}}
+ if(!ataca||a<.5)return;
+ const hx=p.x+p.dir*100,hy=p.y-55;g.strokeStyle='#fff';g.lineWidth=4;g.font='bold 24px system-ui';g.fillStyle='#fff';
+ const curva=(cx,cy,rx,ry,i,j)=>{g.beginPath();g.ellipse(cx,cy,rx,ry,0,i,j);g.stroke()};
+ if(m==='mordida')g.fillText('¡CRAC!',hx,hy-40);
+ if(m==='salto'||m==='zarpazo')for(let i=0;i<3;i++){g.beginPath();g.moveTo(hx+p.dir*(i*14-20),hy-30);g.lineTo(hx+p.dir*(i*14+4),hy+25);g.stroke()}
+ if(m==='embestida')for(let i=0;i<4;i++)ovalo(p.x-p.dir*(25+i*24),p.y-8-i*3,14-i*2,10-i,'#d9c58bcc');
+ if(m==='coletazo')curva(p.x,p.y-35,110,45,p.dir>0?-1:2.1,p.dir>0?1:4.1);
+ if(m==='giro'){curva(p.x,p.y-40,105,40,0,7);curva(p.x,p.y-60,80,28,0,7)}
+ if(m==='pisoton')for(let i=1;i<4;i++)curva(p.x,p.y,i*38,i*9,0,7);
+ if(m==='embestida'||m==='cabezazo'||m==='coletazo')g.fillText('💥',hx,hy);
+}
+function dibujar(){
+ const d=devicePixelRatio||1,r=[.6,1,Math.min(1.5,d),Math.min(2,d),Math.min(2.5,d),d][aj.graf],cw=c.clientWidth,ch=c.clientHeight;
+ if(c.width!==Math.round(cw*r)||c.height!==Math.round(ch*r)){c.width=Math.round(cw*r);c.height=Math.round(ch*r)}
+ const k=Math.max(Math.min(ch/H,cw/330),cw/1200),vw=cw/k,cam=p.x-vw/2;
+ g.setTransform(r,0,0,r,0,0);
+ g.fillStyle='#9fd6e8';if(aj.graf>=3){const cielo=g.createLinearGradient(0,0,0,ch*.5);cielo.addColorStop(0,'#4a9fe0');cielo.addColorStop(1,'#ffe3b0');g.fillStyle=cielo}g.fillRect(0,0,cw,ch);
+ g.translate(0,ch-H*k);g.scale(k,k);
+ ovalo(vw-60,50,26,26,'#ffe27a');
+ if(aj.graf>0)for(let i=-1;i<9;i++){const x=i*230-((cam*.3)%690+690)%690+230;forma('#8b9a86',[[x-130,160],[x,55+(i+3)%3*20],[x+130,160]])}
+ g.translate(-cam+(rugido>0&&p.rugidoTipo===4?Math.sin(t*50)*6:0),0);
+ g.fillStyle='#8dbb52';g.fillRect(cam-20,150,vw+40,H-150);
+ for(let i=0;i<[0,30,60,90,130,200][aj.graf];i++){let x=i*113%W;x+=W*Math.round((p.x-x)/W);const y=170+i*67%180;forma('#6f9e3c',[[x,y],[x+4,y-12],[x+8,y]])}
+ const cerca=x=>x+W*Math.round((p.x-x)/W);
+ if(aj.graf>=3)for(let i=0;i<6;i++){const x=cerca(i*250+t*8),y=35+i%3*28;for(const [a,b,q] of [[0,0,22],[24,-9,26],[50,0,20]])ovalo(x+a,y+b,q,q*.7,'#ffffffcc')}
+ if(aj.graf>=4)for(let i=0;i<45;i++){const x=cerca(i*211%W),y=165+i*43%185;ovalo(x,y,4,4,['#fff','#ff7aa8','#ffd93d'][i%3]);ovalo(x,y,1.5,1.5,'#a85a00')}
+ if(aj.graf===5)for(let i=0;i<8;i++){const x=cerca(i*190+Math.sin(t+i)*40),y=140+i*29%120+Math.sin(t*3+i)*15,a=2+Math.abs(Math.sin(t*12+i))*6,col=['#ff8a1e','#8a5cf0','#ffe45c','#35c6f0'][i%4];ovalo(x-a/2,y,a,5,col);ovalo(x+a/2,y,a,5,col)}
+ for(const l of lagos){ovalo(l.x,l.y,100,34,'#d9c58b');ovalo(l.x,l.y,90,28,'#3d9bd6');ovalo(l.x-25+Math.sin(t*2)*6,l.y-6,28,3,'#ffffff88')}
+ g.font='30px serif';g.textAlign='center';
+ for(const m of carnes)g.fillText('🍖',m.x,m.y);
+ for(const m of plantas)g.fillText('🌿',m.x,m.y);
+ const lista=[...enemigos,p,...arboles].sort((a,b)=>a.y-b.y);
+ for(const e of lista){
+  if(e.arbol)arbol(e);
+  else if(e===p){jugador();
+   if(p.presa>0){const s=Math.sin(t*22);salto=62;dino(p.x+p.dir*(66+s*5),p.y-62+s*7,-p.dir,.4,'#c2562f','#f0c08a',t*25,.5);salto=0}}
+  else{dino(e.x,e.y,e.dir,.65,e.golpe>0?'#fff':'#c2562f','#f0c08a',t*9+e.y,.2);
+   g.fillStyle='#d9483b';g.fillRect(e.x-18,e.y-80,e.v*12,5);
+   if(e.miedo>0)g.fillText('😱',e.x,e.y-88)}
+ }
+ if(p.z===1){g.fillStyle='#fff';g.font='bold 22px system-ui';for(let i=0;i<3;i++){const f=(t*.5+i/3)%1;g.fillText('Z',p.x+p.dir*(40+f*30),p.y-55-f*60)}}
+ efectoRugido();
+ const h=p.chispa;if(h&&h.t>0){g.strokeStyle='#ffe27a';g.lineWidth=5;for(let j=0;j<8;j++){const a=j*.785,r=50-h.t*120;g.beginPath();g.moveTo(h.x+Math.cos(a)*r,h.y+Math.sin(a)*r);g.lineTo(h.x+Math.cos(a)*(r+18),h.y+Math.sin(a)*(r+18));g.stroke()}g.fillStyle='#fff';g.font='bold 22px system-ui';g.fillText('-1',h.x,h.y-40+h.t*60)}
+ g.setTransform(r,0,0,r,0,0);g.textAlign='left';g.font='bold 14px system-ui';clima(cw,ch);g.fillStyle=[2,5].includes(climaActual())?'#fff':'#1f3326';
+ g.fillText(CLIMAS[climaActual()],10,62);
+ g.fillText('Raptores: '+puntos,10,20);
+ if(msgT>0){g.textAlign='center';g.fillText(msg,cw/2,42,cw-16)}
+}
+let antes=0;
+function ciclo(ms){
+ const dt=Math.min(.05,(ms-antes)/1000);antes=ms;t+=dt;
+ if(!fin&&!pausa)actualizar(dt);
+ dibujar();mascota();requestAnimationFrame(ciclo);
+}
+function ver(id){
+ $('batrapar').hidden=aj.dino!==0;
+ $('rugidos').hidden=true;
+ pausa=!!id;for(const k in teclas)teclas[k]=false;
+ for(const n of ['menu','dinos','ajustes','graficos'])$(n).hidden=n!==id;
+ $('jugar').textContent=empezado&&!fin?'▶ Continuar':'▶ Jugar';
+}
+function pintar(){
+ $('bclima').textContent='Clima: '+(aj.clima<0?'automático':CLIMAS[aj.clima]);
+ $('bgraf').textContent='Gráficos: '+GRAFICOS[aj.graf];
+ document.querySelectorAll('[data-g]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.g===aj.graf);b.onclick=()=>{aj.graf=+b.dataset.g;pintar()}});
+ $('bsonido').textContent='Sonido: '+(aj.sonido?'activado':'apagado');
+ $('bdif').textContent='Dificultad: '+(aj.facil?'fácil':'normal');
+ document.querySelectorAll('[data-dino]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.dino===aj.dino));
+ try{localStorage.setItem('valle',JSON.stringify(aj))}catch(e){}
+}
+document.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>ver(b.dataset.ir));
+document.querySelectorAll('[data-dino]').forEach(b=>b.onclick=()=>{const n=+b.dataset.dino;if(n!==aj.dino){aj.dino=n;empezado=false}pintar()});
+$('jugar').onclick=()=>{if(!empezado||fin)reiniciar();empezado=true;ver('')};
+$('abrir').onclick=()=>ver('menu');
+$('bsonido').onclick=()=>{aj.sonido=!aj.sonido;pintar()};
+$('bclima').onclick=()=>{aj.clima=aj.clima>=CLIMAS.length-1?-1:aj.clima+1;pintar()};
+$('bdif').onclick=()=>{aj.facil=!aj.facil;pintar()};
+reiniciar();pintar();ver('menu');requestAnimationFrame(ciclo);
+</script>
+</body>
+</html>
